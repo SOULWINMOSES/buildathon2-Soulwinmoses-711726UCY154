@@ -1,59 +1,63 @@
-"""
-My Buildathon 2 project (Streamlit)
-TODO: change this line to your project name
-
-Run (terminal inside the project-streamlit folder):
-    streamlit run app.py
-
-This boilerplate already works: you type something, click Add, and it shows a list.
-Keep the 7-part structure, and replace the example parts with YOUR idea.
-"""
 import streamlit as st
+import pandas as pd
 
-# ---------- 1. Page setup ----------
-# TODO: your app's name and an emoji
-st.set_page_config(page_title="My Project", page_icon="🚀")
+st.set_page_config(page_title="Student Budget Tracker", page_icon="💰")
 
+st.title("💰 Student Expense & Budget Tracker")
+st.write("Track your monthly allowance and daily spending easily.")
 
-# ---------- 2. Memory (session_state) ----------
-# Everything your app must REMEMBER between clicks goes here.
-# (Remember: every click reruns this whole file from the top.)
-# TODO: add what your app needs, e.g. st.session_state.score = 0
-if "entries" not in st.session_state:
-    st.session_state.entries = []
+# Sidebar for setting monthly budget
+st.sidebar.header("Budget Settings")
+monthly_budget = st.sidebar.number_input("Monthly Allowance (₹)", min_value=500, value=5000, step=500)
 
+# Store expenses while the app runs
+if "expenses" not in st.session_state:
+    st.session_state.expenses = []
 
-# ---------- 3. Sidebar (optional) ----------
-with st.sidebar:
-    st.header("About")
-    st.write("TODO: one line about your app, and your name")
+# Input form to add a new expense
+st.subheader("➕ Add New Expense")
+with st.form("expense_form", clear_on_submit=True):
+    col1, col2, col3 = st.columns(3)
+    with col1:
+        item = st.text_input("Item Name", placeholder="e.g., Lunch, Bus pass")
+    with col2:
+        category = st.selectbox("Category", ["Food", "Travel", "Books & Study", "Entertainment", "Other"])
+    with col3:
+        amount = st.number_input("Amount (₹)", min_value=1, value=100, step=10)
+    
+    submitted = st.form_submit_button("Add Expense")
+    if submitted and item:
+        st.session_state.expenses.append({
+            "Item": item,
+            "Category": category,
+            "Amount (₹)": amount
+        })
+        st.success(f"Added {item} (₹{amount})!")
 
+# Display summary, table, and chart if expenses exist
+if st.session_state.expenses:
+    df = pd.DataFrame(st.session_state.expenses)
+    total_spent = df["Amount (₹)"].sum()
+    remaining = monthly_budget - total_spent
 
-# ---------- 4. Title ----------
-st.title("🚀 My Project")
-st.caption("TODO: say in one sentence what your app does")
+    st.subheader("📊 Budget Summary")
+    m1, m2, m3 = st.columns(3)
+    m1.metric("Total Budget", f"₹{monthly_budget}")
+    m2.metric("Total Spent", f"₹{total_spent}")
+    m3.metric("Remaining", f"₹{remaining}", delta=f"{remaining}")
 
+    if remaining < 0:
+        st.error("⚠️ You have exceeded your monthly budget!")
 
-# ---------- 5. Inputs ----------
-# TODO: replace with your inputs (text_input, number_input, selectbox, slider...)
-text = st.text_input("Type something")
+    st.subheader("📋 Expense History")
+    st.dataframe(df, use_container_width=True)
 
+    st.subheader("📈 Spending by Category")
+    category_totals = df.groupby("Category")["Amount (₹)"].sum()
+    st.bar_chart(category_totals)
 
-# ---------- 6. Action + logic ----------
-# TODO: replace with what should happen when the user clicks
-if st.button("Add"):
-    if text:
-        st.session_state.entries.append(text)
-        st.success(f"Added: {text}")
-    else:
-        st.warning("Please type something first.")
-
-
-# ---------- 7. Output ----------
-# TODO: show your results: st.write, st.metric, st.table, st.bar_chart...
-st.subheader("Your items")
-if st.session_state.entries:
-    for number, item in enumerate(st.session_state.entries, start=1):
-        st.write(f"{number}. {item}")
+    if st.button("Clear All Expenses"):
+        st.session_state.expenses = []
+        st.rerun()
 else:
-    st.info("Nothing yet. Add something above!")
+    st.info("No expenses added yet. Use the form above to add your first expense!")
